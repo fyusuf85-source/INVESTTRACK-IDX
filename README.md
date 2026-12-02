@@ -1,36 +1,28 @@
-# InvestTrack IDX
+# InvestTrack IDX — Price Staleness Configuration
 
-Personal investment and trading management for IDX portfolios.
+## Age Thresholds
+- **Fresh**: ≤ 7 days old — no warning
+- **Warning**: > 7 days old — UI shows yellow notice: *"Perhatian: Sebagian harga posisi terbuka sudah kedaluwarsa (>7 hari) atau belum diperbarui."*
+- **Stale**: > 30 days old — UI will eventually show red notice (future enhancement)
 
-## Current status
+## Configuration
+The threshold of 7 days is defined in `web/src/components/Dashboard.tsx`:
+```tsx
+{s.priceAges && s.priceAges.some((x:any) => x.ageDays == null || x.ageDays > 7) && ...}
+```
 
-The local application is running with MySQL 8.4. It includes account/security setup, authenticated stock and cash ledgers, Average Cost positions, manual prices, reconciliations, HMETD calculations and event ledger, dividends, corporate actions, stock transfers, watchlist, trading plans, position sizing, trade reviews, dashboard snapshots, Modified Dietz between complete snapshots, and filtered CSV reports. The supplied workbook's actual trade, cash, dividend, HMETD, and ENRG reverse-split records have been imported; source assumptions and remaining limits are in [`docs/SRS-architecture.md`](docs/SRS-architecture.md).
+The sync interval for automated price updates is configured in:
+- `scripts/auto-sync-prices.ps1` — `$DaysStale = 2` (auto-sync if older than 2 days)
+- Windows Scheduled Task: runs daily at 07:00 UTC+7
 
-Prices are entered manually; no market-data provider or IHSG benchmark feed is configured. Reports export CSV; XLSX/PDF, general-purpose workbook preview/import UI, backup automation, calendar/notifications, and tax estimates still need a trusted data source or further implementation. HMETD 1:1 ratio/450 entitlement and ENRG opening basis are marked as workbook-based inferences.
+## Manual Sync
+Run manually via:
+```powershell
+# From project root
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\auto-sync-prices.ps1
+# Or directly:
+npx tsx web/scripts/sync-market-prices.mts
+```
 
-## Stack
-
-- Next.js App Router and TypeScript for the web application.
-- MySQL 8.4 LTS with InnoDB as the relational source of truth.
-- Server-side validation and a centralized financial calculation layer.
-- Decimal arithmetic for rupiah, fees, prices, quantities, and ratios.
-
-Node.js/npm and web dependencies are installed. MySQL Server 8.4 is installed and running. TypeScript check and production build pass; `/api/health` reports MySQL connected.
-
-## Jalankan di Windows
-
-MySQL Server 8.4 dan Node.js harus sudah terpasang. Dari PowerShell di folder proyek, jalankan `.\scripts\start-local.ps1`. Masukkan kata sandi `root` MySQL ketika diminta; input tidak ditampilkan. Skrip membuat database dan pengguna aplikasi terbatas, menerapkan migrasi yang belum diterapkan, menghasilkan rahasia lokal, lalu menjalankan aplikasi di `http://localhost:3000`.
-
-Token pendaftaran pemilik disimpan di `web/.env.local` sebagai `SETUP_TOKEN`. Masukkan token tersebut ketika membuat akun pertama. Setelah pemilik dibuat, hapus nilai `SETUP_TOKEN` dari `web/.env.local`.
-
-Skrip ini menulis log server di `.local/web-dev.log` dan `.local/web-dev-error.log`. Endpoint `http://localhost:3000/api/health` menunjukkan status koneksi MySQL.
-
-## Development checks
-
-From `web/`, run `npm run typecheck` and `npm run build`.
-
-## Workbook reference
-
-The supplied workbook is `Jurnal_Saham_IDX (1).xlsx`. The original file is kept unchanged. Import must use preview and validation; rows marked `CONTOH` are examples and must not be imported as real records.
-
-
+## Automated Sync
+A Windows Scheduled Task named `InvestTrackIDXAutoSync` is registered to run daily at 07:00, calling `scripts\auto-sync-prices.ps1` which invokes the MTS script against the local MySQL database.
