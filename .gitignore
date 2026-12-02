@@ -1,0 +1,30 @@
+# Local secrets and environment overrides
+.env
+.env.*
+!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+
+# Node / Next.js build outputs
+node_modules/
+**/node_modules/
+.next/
+**/.next/
+out/
+coverage/
+*.tsbuildinfo
+
+# Local editor and OS files
+.DS_Store
+Thumbs.db
+*.swp
+*.tmp
+# Project-local runtime data
+.local/
+backups/
+
+# Personal financial source documents (keep local, never commit)
+*.xlsx
+*.xls
+*.csv

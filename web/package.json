@@ -1,0 +1,34 @@
+{
+  "name": "investtrack-idx-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "import:workbook": "tsx scripts/import-workbook.mts",
+    "recalculate:workbook": "tsx scripts/recalculate-workbook-import.mts",
+    "verify:workbook": "tsx scripts/verify-workbook-import.mts",
+    "import:workbook-rights": "tsx scripts/import-workbook-rights.mts",
+    "migrate:local": "tsx scripts/migrate-local.mts",
+    "verify:workbook-rights": "tsx scripts/verify-workbook-rights.mts",
+    "import:workbook-dividends": "tsx scripts/import-workbook-dividends.mts",
+    "import:workbook-actions": "tsx scripts/import-workbook-actions.mts",
+    "typecheck": "tsc --noEmit",
+    "test": "tsx --test"
+  },
+  "dependencies": {
+    "decimal.js": "^10.6.0",
+    "mysql2": "^3.14.0",
+    "next": "^16.0.0",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0"
+  }
+}
