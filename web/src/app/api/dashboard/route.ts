@@ -16,9 +16,21 @@ export async function GET(request:NextRequest){
   const [[rights]]=await db.execute<Array<RowDataPacket&Record<string,unknown>>>("SELECT CAST(COALESCE(SUM(right_quantity),0) AS CHAR) AS unresolvedRights FROM rights_events WHERE user_id=? AND status='posted'",[user.id]);
   const [monthly]=await db.execute<Array<RowDataPacket&Record<string,unknown>>>("SELECT DATE_FORMAT(month_key,'%Y-%m') AS month,CAST(SUM(realized) AS CHAR) AS realized,CAST(SUM(dividends) AS CHAR) AS dividends FROM (SELECT DATE_FORMAT(occurred_at,'%Y-%m-01') AS month_key,realized_pl AS realized,0 AS dividends FROM stock_trades WHERE user_id=? AND status='posted' AND side='sell' UNION ALL SELECT DATE_FORMAT(payment_date,'%Y-%m-01'),0,net_amount FROM dividend_events WHERE user_id=? AND payment_status='paid') totals GROUP BY month_key ORDER BY month_key DESC LIMIT 12",[user.id,user.id]);
   const [[sectors]]=await db.execute<Array<RowDataPacket&Record<string,unknown>>>("SELECT COUNT(DISTINCT st.sector_id) AS sectorCount FROM stock_positions p JOIN stocks st ON st.id=p.stock_id AND st.user_id=p.user_id WHERE p.user_id=?",[user.id]);
+
+  // Get freshest price age per stock for staleness indicator
+  const [priceAgeRows] = await db.execute<Array<RowDataPacket & { stock_id: string; age_days: number | null }>>(
+    `SELECT p.stock_id, DATEDIFF(UTC_TIMESTAMP(), MAX(pp.observed_at)) AS age_days
+       FROM stock_positions p
+       LEFT JOIN stock_price_points pp ON pp.stock_id = p.stock_id AND pp.user_id = p.user_id
+      WHERE p.user_id = ?
+      GROUP BY p.stock_id`,
+    [user.id],
+  );
+  const priceAges = priceAgeRows.map((r) => ({ stockId: r.stock_id, ageDays: r.age_days }));
+
   // Trade fees are already reflected in sale proceeds/cost basis and must not be subtracted twice.
   const result=new Decimal(trades.realizedPl).plus(market.unrealizedPl).plus(income.dividends).plus(income.otherIncome);
   const wins=Number(trades.winningSales),losses=Number(trades.losingSales);
-  return NextResponse.json({summary:{cash:cash.cash,externalCapital:cash.externalCapital,marketValue:market.marketValue,totalAssets:new Decimal(cash.cash).plus(market.marketValue).toFixed(2),positionBasis:market.costBasis,unrealizedPl:market.unrealizedPl,realizedPl:trades.realizedPl,dividends:income.dividends,otherIncome:income.otherIncome,totalFees:trades.totalFees,totalInvestmentResult:result.toFixed(2),transactionCount:trades.transactionCount,winRate:wins+losses===0?null:(wins/(wins+losses)*100).toFixed(2),winningSales:wins,losingSales:losses,openPositions:market.openPositions,unpricedPositions:market.unpricedPositions,watchlistCount:counts.watchlistCount,activeRightsIssues:counts.activeRightsIssues,unresolvedRights:rights.unresolvedRights,sectorCount:sectors.sectorCount},monthly});
+  return NextResponse.json({summary:{cash:cash.cash,externalCapital:cash.externalCapital,marketValue:market.marketValue,totalAssets:new Decimal(cash.cash).plus(market.marketValue).toFixed(2),positionBasis:market.costBasis,unrealizedPl:market.unrealizedPl,realizedPl:trades.realizedPl,dividends:income.dividends,otherIncome:income.otherIncome,totalFees:trades.totalFees,totalInvestmentResult:result.toFixed(2),transactionCount:trades.transactionCount,winRate:wins+losses===0?null:(wins/(wins+losses)*100).toFixed(2),winningSales:wins,losingSales:losses,openPositions:market.openPositions,unpricedPositions:market.unpricedPositions,watchlistCount:counts.watchlistCount,activeRightsIssues:counts.activeRightsIssues,unresolvedRights:rights.unresolvedRights,sectorCount:sectors.sectorCount,priceAges},monthly});
  }catch{return NextResponse.json({error:"Ringkasan dashboard belum dapat dimuat."},{status:503});}
 }

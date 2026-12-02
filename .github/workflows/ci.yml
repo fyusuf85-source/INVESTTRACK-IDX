@@ -1,0 +1,88 @@
+name: InvestTrack IDX CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: investtrack_idx
+        ports: [3306:3306]
+        options: >-
+          --health-cmd="mysqladmin ping -h localhost --password=root --silent"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: web/package-lock.json
+
+      - name: Install dependencies
+        working-directory: web
+        run: npm ci
+
+      - name: Typecheck
+        working-directory: web
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:3306/investtrack_idx
+          SETUP_TOKEN: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          APP_ORIGIN: http://localhost:3000
+        run: npm run typecheck
+
+      - name: Run unit tests
+        working-directory: web
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:3306/investtrack_idx
+          SETUP_TOKEN: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          APP_ORIGIN: http://localhost:3000
+        run: npm test
+
+      - name: Build
+        working-directory: web
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:3306/investtrack_idx
+          SETUP_TOKEN: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          APP_ORIGIN: http://localhost:3000
+        run: npm run build
+
+      - name: Smoke check DB migrations
+        working-directory: web
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:3306/investtrack_idx
+        run: npx tsx scripts/migrate-local.mts
+
+      - name: Verify workbook scripts
+        working-directory: web
+        env:
+          DATABASE_URL: mysql://root:root@127.0.0.1:3306/investtrack_idx
+        run: |
+          npx tsx scripts/verify-workbook-import.mts
+          npx tsx scripts/verify-workbook-rights.mts
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - working-directory: web
+        run: npm ci
+      - working-directory: web
+        run: npx tsc --noEmit --pretty
