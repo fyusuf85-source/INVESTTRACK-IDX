@@ -2,6 +2,7 @@
 
 import {useEffect,useState} from "react";
 import {JobHealthStrip,type JobHealthItem} from "@/components/JobHealth";
+import {PortfolioEquityChart} from "@/components/PortfolioChart";
 
 type DashboardData={summary:{cash:string;externalCapital:string;marketValue:string;totalAssets:string;positionBasis:string;unrealizedPl:string;realizedPl:string;dividends:string;otherIncome:string;totalFees:string;totalInvestmentResult:string;transactionCount:number;winRate:string|null;openPositions:number;unpricedPositions:number;watchlistCount:number;activeRightsIssues:number;unresolvedRights:string;priceAges:{stockId:string;ageDays:number}[]};monthly:Array<{month:string;realized:string;dividends:string}>;performance:{modifiedDietz:string|null;reason?:string;period?:{from:string;to:string}}};
 type Snapshot={id:number;snapshotAt:string;totalValue:string;netExternalCapital:string;note:string|null};
@@ -52,7 +53,7 @@ function SnapshotChart({snapshots}:{snapshots:Snapshot[]}){
    {Number(s.unpricedPositions)>0&&<p className="notice">Nilai pasar belum lengkap untuk {s.unpricedPositions} posisi karena harga belum tercatat.</p>}
    {s.priceAges && s.priceAges.some((x:any) => x.ageDays == null || x.ageDays > 7) && <p className="notice">Perhatian: Sebagian harga posisi terbuka sudah kedaluwarsa (&gt;7 hari) atau belum diperbarui.</p>}
    <div className="dashboard-chart-grid">
-    <article className="chart-panel chart-panel-wide"><div className="chart-heading"><div><p className="chart-kicker">PERKEMBANGAN ASET</p><h3>Nilai portofolio</h3><p>Snapshot nilai aset yang disimpan dari waktu ke waktu.</p></div><span className="chart-range">{Math.min(snapshots.length,20)} titik terakhir</span></div><SnapshotChart snapshots={snapshots}/>{snapshots.some(x=>x.note)&&<p className="chart-footnote">Sebagian snapshot memiliki posisi tanpa harga, sehingga nilai pada tanggal tersebut belum lengkap.</p>}</article>
+    <article className="chart-panel chart-panel-wide"><div className="chart-heading"><div><p className="chart-kicker">PERKEMBANGAN ASET</p><h3>Nilai portofolio</h3><p>Snapshot nilai aset yang disimpan dari waktu ke waktu.</p></div><span className="chart-range">{Math.min(snapshots.length,20)} titik terakhir</span></div>{snapshots.length>0?<PortfolioEquityChart snapshots={snapshots.map(s=>({snapshotAt:s.snapshotAt,totalValue:Number(s.totalValue),cashValue:0,stockMarketValue:0}))}/>:<SnapshotChart snapshots={snapshots}/>}{snapshots.some(x=>x.note)&&<p className="chart-footnote">Sebagian snapshot memiliki posisi tanpa harga, sehingga nilai pada tanggal tersebut belum lengkap.</p>}</article>
     <article className="chart-panel"><div className="chart-heading"><div><p className="chart-kicker">HASIL TEREALISASI</p><h3>P/L dan dividen per bulan</h3><p>Bandingkan hasil jual dengan pendapatan dividen.</p></div></div><div className="chart-legend"><span><i className="legend-realized"/>P/L jual</span><span><i className="legend-dividend"/>Dividen</span></div><MonthlyChart monthly={data.monthly}/><p className="chart-footnote">Biaya transaksi telah tercermin dalam P/L. Grafik ini bukan total return berbobot waktu.</p></article>
    </div>
   </section>;
