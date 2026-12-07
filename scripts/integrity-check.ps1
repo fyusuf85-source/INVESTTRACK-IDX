@@ -11,11 +11,11 @@ $startedAt = $runStart.ToUniversalTime().ToString("o")
 . (Join-Path $PSScriptRoot "lib\job-run.ps1")
 
 $exitCode = 0
-$findings = @()
+$script:findings = @()
 $summary = @{}
 
 function Add-Finding([string]$Check, [string]$Message, [int]$Count) {
-  $findings += @{
+  $script:findings += @{
     check      = $Check
     message    = $Message
     count      = $Count
@@ -122,7 +122,7 @@ WHERE s.side = 'sell'
     WHERE b.stock_id = s.stock_id
       AND b.user_id = s.user_id
       AND b.account_id = s.account_id
-      AND (b.occurred_at < s.occurred_at OR (b.occurred_at = s.occurred_at AND b.id <= s.id))
+      AND (b.occurred_at < s.occurred_at OR (b.occurred_at = s.occurred_at AND b.id < s.id))
   )
 "@)
   Add-Finding "Jual melebihi pembelian kumulatif" "Terdapat transaksi jual yang melebihi total pembelian bersih pada waktu terjadinya." $count
