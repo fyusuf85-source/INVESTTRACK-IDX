@@ -13,13 +13,14 @@ import { TransferLedger } from "@/components/TransferLedger";
 import { CorporateActions } from "@/components/CorporateActions";
 import { ReportsCenter } from "@/components/ReportsCenter";
 import { ReviewJournal } from "@/components/ReviewJournal";
+import { AccountSecurity } from "@/components/AccountSecurity";
 
 type Security = { id: string; name: string; brokerName: string | null };
 type Account = { id: string; securityId: string; securityName: string; accountLabel: string; accountCode: string | null; lotSize: number; buyFeeRate: string; sellFeeRate: string; sellTaxRate: string; otherFeeRate: string; feeRoundingMode: string };
 type Sector = { id: string; name: string };
 type Stock = { id: string; ticker: string; issuerName: string | null; sectorId: string | null; sectorName: string | null };
 
-export function MasterSetup({ displayName, onLogout }: { displayName: string; onLogout: () => void }) {
+export function MasterSetup({ displayName, email, onLogout }: { displayName: string; email: string; onLogout: () => void }) {
   const [securities, setSecurities] = useState<Security[]>([]);
   const [accounts, setAccounts] = useState<Account[]>([]);
   const [sectors, setSectors] = useState<Sector[]>([]);
@@ -42,6 +43,7 @@ export function MasterSetup({ displayName, onLogout }: { displayName: string; on
     { id: "actions", label: "Aksi korporasi", icon: "✳", group: "AKSI & RISET" },
     { id: "reports", label: "Laporan", icon: "▤", group: "CATATAN" },
     { id: "reviews", label: "Jurnal evaluasi", icon: "✎", group: "CATATAN" },
+    { id: "account", label: "Akun & keamanan", icon: "⚿", group: "PENGATURAN" },
     { id: "setup", label: "Data master", icon: "⚙", group: "PENGATURAN" },
   ];
   const currentModule = modules.find((module) => module.id === activeModule) ?? modules[0];
@@ -175,7 +177,8 @@ export function MasterSetup({ displayName, onLogout }: { displayName: string; on
       {activeModule === "actions" && <CorporateActions />}
       {activeModule === "reports" && <ReportsCenter />}
       {activeModule === "reviews" && <ReviewJournal />}
-      <p className="workspace-footnote app-footnote">InvestTrack IDX <span>•</span> Harga pasar diperbarui secara manual</p>
+      {activeModule === "account" && <AccountSecurity displayName={displayName} email={email} />}
+      <p className="workspace-footnote app-footnote">InvestTrack IDX <span>•</span> Harga pasar dari penyedia data dan input manual</p>
       </div>
     </main>
   );

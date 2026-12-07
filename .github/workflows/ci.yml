@@ -53,6 +53,14 @@ jobs:
           APP_ORIGIN: http://localhost:3000
         run: npm test
 
+      - name: Run API integration tests
+        working-directory: web
+        env:
+          TEST_DATABASE_URL: mysql://root:root@127.0.0.1:3306/investtrack_idx_test
+          SETUP_TOKEN: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          APP_ORIGIN: http://localhost:3000
+        run: npm run test:integration
+
       - name: Build
         working-directory: web
         env:

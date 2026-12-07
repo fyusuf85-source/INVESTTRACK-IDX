@@ -565,3 +565,19 @@ body { font-family: Inter, "Segoe UI", Arial, sans-serif; background:#f3f6f4; }
   .master-editor { border-right:0; border-bottom:1px solid #e9eeeb; }
   .master-workspace-heading,.master-editor,.master-directory { padding:15px; }
 }
+.account-security-grid { display:grid; grid-template-columns:minmax(270px,.9fr) minmax(0,1.6fr); }
+.account-security-grid .master-editor { border-right:1px solid #e9eeeb; }
+.account-security-success { margin:0; padding:9px 11px; border:1px solid #cfe7d8; border-radius:8px; background:#eff8f2; color:#226b4d; font-size:11px; line-height:1.5; }
+.account-security-info { display:grid; align-content:start; gap:18px; min-width:0; padding:20px; }
+.account-security-facts { display:grid; gap:0; margin:0; overflow:hidden; border:1px solid #e8eeea; border-radius:10px; }
+.account-security-facts > div { display:grid; grid-template-columns:150px minmax(0,1fr); gap:14px; padding:12px 14px; border-top:1px solid #edf1ee; }
+.account-security-facts > div:first-child { border-top:0; }
+.account-security-facts dt { color:#87958e; font-size:10px; font-weight:700; }
+.account-security-facts dd { margin:0; color:#30483c; font-size:11px; overflow-wrap:anywhere; }
+.account-security-note { padding:14px 16px; border:1px solid #e3ece6; border-radius:10px; background:#f8fbf9; }
+.account-security-note strong { color:#315544; font-size:11px; }
+.account-security-note ul { margin:8px 0 0; padding-left:17px; color:#74857c; font-size:10px; line-height:1.65; }
+@media (max-width:900px) {
+  .account-security-grid { grid-template-columns:1fr; }
+  .account-security-grid .master-editor { border-right:0; border-bottom:1px solid #e9eeeb; }
+}

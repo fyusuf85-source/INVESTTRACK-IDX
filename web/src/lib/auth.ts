@@ -1,6 +1,6 @@
 import { createHash, randomBytes, randomUUID, scrypt, timingSafeEqual } from "node:crypto";
 import type { NextRequest, NextResponse } from "next/server";
-import type { Pool, RowDataPacket } from "mysql2/promise";
+import type { Pool, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 import { getDatabasePool } from "@/lib/db";
 
 function scryptAsync(password: string, salt: Buffer, keyLength: number, options: { N: number; r: number; p: number; maxmem: number }): Promise<Buffer> {
@@ -130,6 +130,75 @@ export async function verifyPassword(password: string, encoded: string | null): 
   return verifyEncodedPassword(password, encoded);
 }
 
+function emailDigest(email: string): Buffer {
+  return createHash("sha256").update(email, "utf8").digest();
+}
+
+export type ChangePasswordOutcome = "updated" | "invalid-current-password" | "unauthenticated";
+
+export type ChangePasswordResult = {
+  outcome: ChangePasswordOutcome;
+  sessionsRevoked: number;
+};
+
+/**
+ * Changes the password of the signed-in owner and revokes every other session.
+ * The password update, session revocation, login-limit reset, and audit event
+ * commit atomically. The current session is intentionally kept alive so the
+ * owner does not lose their place after changing the password.
+ */
+export async function changePassword(
+  request: NextRequest,
+  currentPassword: string,
+  newPassword: string,
+  pool: Pool = getDatabasePool(),
+): Promise<ChangePasswordResult> {
+  const sessionUser = await getSessionUser(request, pool);
+  if (!sessionUser) return { outcome: "unauthenticated", sessionsRevoked: 0 };
+
+  const token = request.cookies.get(SESSION_COOKIE)?.value;
+  if (!token || token.length > 128) return { outcome: "unauthenticated", sessionsRevoked: 0 };
+
+  const connection = await pool.getConnection();
+  try {
+    await connection.beginTransaction();
+    const [rows] = await connection.execute<UserRow[]>(
+      "SELECT id, email, display_name, password_hash FROM app_users WHERE id = ? AND is_active = TRUE FOR UPDATE",
+      [sessionUser.id],
+    );
+    const user = rows[0];
+    if (!user) {
+      await connection.rollback();
+      return { outcome: "unauthenticated", sessionsRevoked: 0 };
+    }
+    if (!(await verifyPassword(currentPassword, user.password_hash))) {
+      await connection.rollback();
+      return { outcome: "invalid-current-password", sessionsRevoked: 0 };
+    }
+
+    const passwordHash = await hashPassword(newPassword);
+    await connection.execute("UPDATE app_users SET password_hash = ? WHERE id = ?", [passwordHash, user.id]);
+    const [revoked] = await connection.execute<ResultSetHeader>(
+      "UPDATE auth_sessions SET revoked_at = UTC_TIMESTAMP(6) WHERE user_id = ? AND revoked_at IS NULL AND token_hash <> ?",
+      [user.id, sessionDigest(token)],
+    );
+    await connection.execute("DELETE FROM auth_login_limits WHERE email_hash = ?", [emailDigest(user.email)]);
+    await connection.execute(
+      `INSERT INTO audit_events (user_id, actor_user_id, entity_type, entity_id, action, after_state)
+       VALUES (?, ?, 'app_user', ?, 'password_changed', ?)`,
+      [user.id, user.id, user.id, JSON.stringify({ sessionsRevoked: revoked.affectedRows })],
+    );
+
+    await connection.commit();
+    return { outcome: "updated", sessionsRevoked: revoked.affectedRows };
+  } catch (error) {
+    await connection.rollback();
+    throw error;
+  } finally {
+    connection.release();
+  }
+}
+
 function sessionDigest(token: string): Buffer {
   return createHash("sha256").update(token, "utf8").digest();
 }
@@ -143,11 +212,10 @@ export async function createSession(userId: string, pool = getDatabasePool()): P
   return token;
 }
 
-export async function getSessionUser(request: NextRequest): Promise<AuthUser | null> {
+export async function getSessionUser(request: NextRequest, pool: Pool = getDatabasePool()): Promise<AuthUser | null> {
   const token = request.cookies.get(SESSION_COOKIE)?.value;
   if (!token || token.length > 128) return null;
 
-  const pool = getDatabasePool();
   const [rows] = await pool.execute<SessionUserRow[]>(
     `SELECT u.id, u.email, u.display_name
        FROM auth_sessions s
@@ -222,7 +290,7 @@ export async function findOwnerByEmail(email: string): Promise<UserRow | null> {
 }
 
 export async function isLoginLocked(email: string): Promise<boolean> {
-  const hash = createHash("sha256").update(email, "utf8").digest();
+  const hash = emailDigest(email);
   const [rows] = await getDatabasePool().execute<Array<RowDataPacket & { locked: number }>>(
     "SELECT (locked_until IS NOT NULL AND locked_until > UTC_TIMESTAMP(6)) AS locked FROM auth_login_limits WHERE email_hash = ?",
     [hash],
@@ -231,7 +299,7 @@ export async function isLoginLocked(email: string): Promise<boolean> {
 }
 
 export async function recordFailedLogin(email: string): Promise<void> {
-  const hash = createHash("sha256").update(email, "utf8").digest();
+  const hash = emailDigest(email);
   await getDatabasePool().execute(
     `INSERT INTO auth_login_limits (email_hash, window_started_at, failed_attempts, locked_until)
      VALUES (?, UTC_TIMESTAMP(6), 1, NULL)
@@ -245,7 +313,7 @@ export async function recordFailedLogin(email: string): Promise<void> {
 }
 
 export async function clearFailedLogins(email: string): Promise<void> {
-  const hash = createHash("sha256").update(email, "utf8").digest();
+  const hash = emailDigest(email);
   await getDatabasePool().execute("DELETE FROM auth_login_limits WHERE email_hash = ?", [hash]);
 }
 

@@ -23,6 +23,7 @@ Thumbs.db
 # Project-local runtime data
 .local/
 backups/
+logs/
 
 # Personal financial source documents (keep local, never commit)
 *.xlsx
