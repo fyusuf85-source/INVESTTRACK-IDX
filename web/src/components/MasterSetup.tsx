@@ -175,7 +175,7 @@ export function MasterSetup({ displayName, onLogout }: { displayName: string; on
       {activeModule === "actions" && <CorporateActions />}
       {activeModule === "reports" && <ReportsCenter />}
       {activeModule === "reviews" && <ReviewJournal />}
-      <p className="workspace-footnote app-footnote">InvestTrack IDX <span>•</span> Harga pasar diperbarui secara manual</p>
+      <p className="workspace-footnote app-footnote">InvestTrack IDX <span>•</span> Harga pasar dari penyedia data dan input manual</p>
       </div>
     </main>
   );
