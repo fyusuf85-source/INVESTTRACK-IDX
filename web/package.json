@@ -15,7 +15,8 @@
     "import:workbook-dividends": "tsx scripts/import-workbook-dividends.mts",
     "import:workbook-actions": "tsx scripts/import-workbook-actions.mts",
     "typecheck": "tsc --noEmit",
-    "test": "tsx --test"
+    "test": "tsx --test",
+    "test:integration": "tsx --test integration-tests/auth-api.integration.ts"
   },
   "dependencies": {
     "decimal.js": "^10.6.0",

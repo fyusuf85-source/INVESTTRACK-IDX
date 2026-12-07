@@ -110,7 +110,7 @@ export function AuthGate() {
   }
 
   if (state === "ready" && user) {
-    return <MasterSetup displayName={user.displayName} onLogout={() => void logout()} />;
+    return <MasterSetup displayName={user.displayName} email={user.email} onLogout={() => void logout()} />;
   }
 
   const isSetup = state === "setup";

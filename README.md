@@ -28,6 +28,8 @@ Perintah penting:
 | `npm run build` | Build produksi |
 | `npm run typecheck` | Pemeriksaan TypeScript |
 | `npm test` | Unit test domain dan parser harga |
+| `scripts\test-integration.ps1` | Integration test API dengan MySQL sementara |
+| `npm run test:integration` | Integration test API memakai `TEST_DATABASE_URL` |
 | `npm run migrate:local` | Menerapkan migrasi database lokal |
 
 ## Harga pasar
@@ -106,6 +108,38 @@ npx tsx scripts/restore-owner.mts --email=nama@contoh.com --copy-password-from-c
 
 Script akan menolak pemilik lama yang masih memiliki data transaksi kecuali dijalankan dengan `--force`. Semua sesi lama dicabut setelah pemulihan.
 
+## Keamanan akun
+
+Menu **Akun & keamanan** di aplikasi memungkinkan pemilik mengganti kata sandi. Aturannya:
+
+- Kata sandi baru minimal **12 karakter** dan harus berbeda dari kata sandi saat ini.
+- Perubahan kata sandi, pencabutan sesi, dan audit trail berjalan atomik.
+- Semua sesi lain otomatis dicabut; sesi perangkat yang sedang dipakai tetap aktif.
+- Percobaan login yang gagal untuk akun tersebut direset setelah kata sandi berubah.
+- Audit event `password_changed` menyimpan jumlah sesi yang dicabut, bukan kata sandi.
+
+Endpoint: `POST /api/auth/change-password` dengan body `{ "currentPassword": "...", "newPassword": "..." }`.
+
+## Integration test API
+
+Integration test menjalankan route handler sebenarnya terhadap database MySQL khusus test, bukan database utama. Test akan **menolak** database yang namanya tidak mengandung `test` atau sama dengan `DATABASE_URL` utama.
+
+Cara termudah di Windows (membuat MySQL sementara otomatis, tanpa menyentuh database utama):
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\test-integration.ps1
+```
+
+Atau memakai database test yang sudah disiapkan:
+
+```powershell
+$env:TEST_DATABASE_URL = "mysql://user:password@127.0.0.1:3306/investtrack_idx_test"
+cd web
+npm run test:integration
+```
+
+Test mencakup setup pemilik, login, pembatasan origin, sesi, batas akses API portofolio, validasi ubah kata sandi, pencabutan sesi lain, dan audit trail.
+
 ## Integritas data harga
 
 Migrasi `0009_market_data_integrity.sql` menghapus harga fiktif yang pernah ditulis oleh script sinkronisasi lama (harga hardcoded berlabel provider) beserta snapshot sistem yang terbentuk saat harga fiktif tersebut masih menjadi harga terbaru. Setelah migrasi, jalankan sinkronisasi nyata dan simpan snapshot baru agar riwayat performa dimulai dari data yang dapat dipertanggungjawabkan.
@@ -118,6 +152,7 @@ web/src/app/api/         Route API
 web/src/components/      Antarmuka
 web/src/domain/          Logika transaksi dan HMETD
 web/src/lib/             Database, autentikasi, market data
+web/integration-tests/   Integration test route API
 web/scripts/             Import, migrasi, sinkronisasi harga
-scripts/                 Otomasi Windows (sync, backup, restore)
+scripts/                 Otomasi Windows (sync, backup, restore, integration test)
 ```
