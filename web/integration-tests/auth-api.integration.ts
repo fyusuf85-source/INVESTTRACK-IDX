@@ -1,5 +1,8 @@
 import { after, before, test } from "node:test";
 import assert from "node:assert/strict";
+import { readdir, readFile, rm } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import type { Pool, RowDataPacket } from "mysql2/promise";
 import { NextRequest, type NextResponse } from "next/server";
 import { resetTestDatabase } from "./helpers";
@@ -8,6 +11,10 @@ import { POST as loginRoute } from "../src/app/api/auth/login/route";
 import { GET as meRoute } from "../src/app/api/auth/me/route";
 import { POST as changePasswordRoute } from "../src/app/api/auth/change-password/route";
 import { GET as dashboardRoute } from "../src/app/api/dashboard/route";
+import { GET as jobsRoute } from "../src/app/api/jobs/route";
+import { POST as clientErrorRoute } from "../src/app/api/log/client-error/route";
+
+const testLogDirectory = join(tmpdir(), `investtrack-test-logs-${process.pid}`);
 
 const testDatabaseUrl = process.env.TEST_DATABASE_URL;
 const ORIGIN = "http://localhost:3000";
@@ -56,6 +63,10 @@ async function json(response: Response): Promise<JsonBody> {
   return (await response.json()) as JsonBody;
 }
 
+function mysqlDateTime(date: Date): string {
+  return date.toISOString().slice(0, 23).replace("T", " ");
+}
+
 if (!testDatabaseUrl) {
   test(
     "integration test API dilewati",
@@ -77,12 +88,14 @@ if (!testDatabaseUrl) {
     process.env.DATABASE_URL = testDatabaseUrl;
     process.env.SETUP_TOKEN = SETUP_TOKEN;
     process.env.APP_ORIGIN = ORIGIN;
+    process.env.APP_LOG_DIR = testLogDirectory;
     const { getDatabasePool } = await import("../src/lib/db");
     pool = getDatabasePool();
   });
 
   after(async () => {
     await pool?.end();
+    await rm(testLogDirectory, { recursive: true, force: true });
   });
 
   test("setup menolak kunci salah lalu membuat pemilik dengan kunci valid", async () => {
@@ -264,5 +277,121 @@ if (!testDatabaseUrl) {
     );
     assert.match(user.password_hash, /^scrypt\$/);
     assert.ok(!user.password_hash.includes(INITIAL_PASSWORD));
+  });
+
+  test("status job terjadwal dan laporan error klien hanya untuk sesi yang sah", async () => {
+    const now = Date.now();
+    const hour = 60 * 60 * 1000;
+    await database().execute(
+      `INSERT INTO job_runs
+         (job_name, status, started_at, finished_at, duration_ms, exit_code, summary, message)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        "sync_prices",
+        "success",
+        mysqlDateTime(new Date(now - hour)),
+        mysqlDateTime(new Date(now - hour + 60_000)),
+        60_000,
+        0,
+        JSON.stringify({ updated: 7, skipped: 0, failed: 0 }),
+        null,
+      ],
+    );
+    await database().execute(
+      `INSERT INTO job_runs
+         (job_name, status, started_at, finished_at, duration_ms, exit_code, summary, message)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        "backup",
+        "failed",
+        mysqlDateTime(new Date(now - 2 * hour)),
+        mysqlDateTime(new Date(now - 2 * hour + 5_000)),
+        5_000,
+        1,
+        JSON.stringify({ retentionDays: 14 }),
+        "Disk backup penuh.",
+      ],
+    );
+    await database().execute(
+      `INSERT INTO job_runs
+         (job_name, status, started_at, finished_at, duration_ms, exit_code, summary, message)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        "restore_drill",
+        "success",
+        mysqlDateTime(new Date(now - 40 * hour)),
+        mysqlDateTime(new Date(now - 40 * hour + 120_000)),
+        120_000,
+        0,
+        JSON.stringify({ integrityChecks: 5 }),
+        null,
+      ],
+    );
+
+    const anonymous = await jobsRoute(apiRequest("/api/jobs"));
+    assert.equal(anonymous.status, 401);
+
+    const response = await jobsRoute(apiRequest("/api/jobs", { cookie: ownerCookie }));
+    assert.equal(response.status, 200);
+    const body = await json(response);
+    const jobs = body.jobs as JsonBody[];
+    assert.equal(jobs.length, 3);
+    const byName = new Map(jobs.map((job) => [job.name as string, job]));
+
+    const sync = byName.get("sync_prices") as JsonBody;
+    assert.equal(sync.state, "ok");
+    assert.deepEqual((sync.lastRun as JsonBody).summary, {
+      updated: 7,
+      skipped: 0,
+      failed: 0,
+    });
+
+    const backup = byName.get("backup") as JsonBody;
+    assert.equal(backup.state, "failed");
+    assert.equal(backup.message, "Disk backup penuh.");
+
+    assert.equal(byName.get("restore_drill")?.state, "ok");
+
+    const crossOrigin = await clientErrorRoute(
+      apiRequest("/api/log/client-error", {
+        origin: "http://evil.example",
+        cookie: ownerCookie,
+        body: { message: "Percobaan lintas asal" },
+      }),
+    );
+    assert.equal(crossOrigin.status, 403);
+
+    const anonymousReport = await clientErrorRoute(
+      apiRequest("/api/log/client-error", { body: { message: "Tanpa sesi" } }),
+    );
+    assert.equal(anonymousReport.status, 401);
+
+    const malformed = await clientErrorRoute(
+      apiRequest("/api/log/client-error", { cookie: ownerCookie, rawBody: "{" }),
+    );
+    assert.equal(malformed.status, 400);
+
+    const recorded = await clientErrorRoute(
+      apiRequest("/api/log/client-error", {
+        cookie: ownerCookie,
+        body: {
+          message: "Gagal render dashboard",
+          stack: "Error: contoh",
+          source: "integration_test",
+          path: "/",
+        },
+      }),
+    );
+    assert.equal(recorded.status, 204);
+
+    const files = (await readdir(testLogDirectory)).filter((name) =>
+      /^app-\d{4}-\d{2}-\d{2}\.log$/.test(name),
+    );
+    assert.ok(files.length > 0, "log aplikasi harus terbentuk");
+    const content = (
+      await Promise.all(files.map((name) => readFile(join(testLogDirectory, name), "utf8")))
+    ).join("");
+    assert.match(content, /"event":"client_error"/);
+    assert.match(content, /Gagal render dashboard/);
   });
 }

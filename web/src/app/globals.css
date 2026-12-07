@@ -581,3 +581,30 @@ body { font-family: Inter, "Segoe UI", Arial, sans-serif; background:#f3f6f4; }
   .account-security-grid { grid-template-columns:1fr; }
   .account-security-grid .master-editor { border-right:0; border-bottom:1px solid #e9eeeb; }
 }
+.job-health { margin:14px 0; padding:14px 16px; border:1px solid #eaf0ec; border-radius:12px; background:#fbfdfc; }
+.job-health-heading { display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.job-health-heading .eyebrow { margin:0; }
+.job-health-badge { padding:4px 9px; border-radius:999px; background:#eff8f2; color:#226b4d; font-size:10px; font-weight:700; }
+.job-health-badge.warning { background:#fff5e8; color:#8a5a1f; }
+.job-health-list { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin:12px 0 0; padding:0; list-style:none; }
+.job-health-item { display:flex; align-items:flex-start; gap:9px; padding:11px 12px; border:1px solid #eef3f0; border-radius:10px; background:#fff; }
+.job-health-item strong { display:block; color:#30483c; font-size:11px; }
+.job-health-item small { display:block; margin-top:3px; color:#7d8b84; font-size:10px; line-height:1.45; }
+.job-health-dot { width:8px; height:8px; flex:0 0 auto; margin-top:4px; border-radius:999px; background:#39a86e; }
+.job-health-item.late .job-health-dot, .job-health-item.partial .job-health-dot { background:#d29a45; }
+.job-health-item.failed .job-health-dot, .job-health-item.never .job-health-dot { background:#c85348; }
+.job-health-item.running .job-health-dot { background:#5b8fbf; }
+.job-health .notice { margin:12px 0 0; }
+.app-error { max-width:640px; margin:0 auto; padding:64px 24px; }
+.app-error .eyebrow { margin-top:0; }
+.app-error h1 { font-size:clamp(26px,4vw,38px); }
+.app-error p { color:var(--muted); line-height:1.65; }
+.app-error .error-detail { padding:12px 14px; border:1px solid #f0d4d4; border-radius:10px; background:#fff4f4; color:#922c2c; font-family:ui-monospace,Consolas,monospace; font-size:12px; overflow-wrap:anywhere; }
+.app-loading { display:grid; place-items:center; gap:12px; min-height:60vh; color:var(--muted); font-size:13px; }
+.app-loading-mark { display:grid; width:44px; height:44px; place-items:center; border-radius:14px; background:var(--green); color:#fff; font-weight:700; }
+.not-found { max-width:560px; margin:0 auto; padding:72px 24px; }
+.not-found .eyebrow { margin-top:0; }
+.not-found .primary-button { display:inline-flex; align-items:center; text-decoration:none; }
+@media (max-width:760px) {
+  .job-health-list { grid-template-columns:1fr; }
+}

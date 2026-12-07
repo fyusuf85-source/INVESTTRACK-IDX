@@ -12,7 +12,13 @@ export function getDatabasePool(): Pool {
   }
 
   if (!globalForMysql.mysqlPool) {
-    globalForMysql.mysqlPool = mysql.createPool(connectionString);
+    // Every connection stores UTC (see the session time_zone below), so DATETIME
+    // values must also be parsed as UTC. Without this the driver treats them as
+    // local time and shifts job history by the server's offset.
+    globalForMysql.mysqlPool = mysql.createPool({
+      uri: connectionString,
+      timezone: "Z",
+    });
     globalForMysql.mysqlPool.on("connection", (connection) => {
       void connection.query("SET time_zone = '+00:00'");
     });

@@ -61,7 +61,7 @@ npx tsx scripts/create-snapshot.mts
 npx tsx scripts/create-snapshot.mts --all-users --force
 ```
 
-Log tersimpan di `logs/price-sync-*.log` dan disimpan selama 30 hari.
+Log tersimpan di `logs/app-YYYY-MM-DD.log` (JSONL) dan `logs/price-sync-*.log`, dan disimpan selama 30 hari.
 
 ### Jadwal otomatis
 
@@ -71,9 +71,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-scheduled-s
 
 Task `InvestTrackIDXAutoSync` berjalan setiap hari pukul **07:00** waktu lokal.
 
-## Backup database
+## Backup database dan uji restore (Restore Drill)
 
-Backup memakai `mysqldump` dengan `--single-transaction`, menghasilkan file `.sql` dan checksum `.sha256` di folder `backups/`.
+Backup memakai `mysqldump` dengan `--single-transaction`, menghasilkan file `.sql` dan checksum `.sha256` di folder `backups/`. Setiap backup dicatat ke riwayat operasional (`job_runs`) untuk pemantauan kesehatan sistem.
 
 ```powershell
 # Backup manual (retensi default 14 hari)
@@ -82,19 +82,30 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\auto-backup.ps1
 # Retensi khusus
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\auto-backup.ps1 -Keep 30
 
-# Restore
+# Uji restore backup (menjalankan instans MySQL sementara, memvalidasi SHA256, memulihkan dump, memeriksa 11 tabel inti, dan menjalankan 5 query integritas)
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\verify-backup.ps1
+
+# Restore langsung ke database utama
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\restore-local.ps1 -BackupFile "backups\investtrack-YYYYMMDD-HHMMSS.sql"
 ```
 
-Log tersimpan di `logs/backup-*.log` dan disimpan selama 30 hari.
+Log backup dan restore tersimpan di `logs/` dan disimpan selama 30 hari.
 
 ### Jadwal otomatis
 
 ```powershell
 powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-scheduled-backup.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\register-scheduled-restore-drill.ps1
 ```
 
-Task `InvestTrackIDXDailyBackup` berjalan setiap hari pukul **23:30** waktu lokal dengan retensi 14 hari.
+- Task `InvestTrackIDXDailyBackup` berjalan setiap hari pukul **23:30** waktu lokal.
+- Task `InvestTrackIDXRestoreDrill` berjalan setiap 4 minggu pada hari Minggu pukul **09:00**.
+
+## Status operasional dan penanganan error
+
+- **Status Operasional Dashboard**: Ringkasan dashboard menampilkan status sinkronisasi harga, backup, dan uji restore secara real-time (`/api/jobs`). Jika ada tugas yang gagal atau terlambat melebihi batas waktu (misalnya 26 jam untuk sync dan backup, 35 hari untuk restore drill), dashboard menampilkan peringatan.
+- **Error Boundaries**: Next.js App Router dilengkapi `error.tsx`, `global-error.tsx`, `loading.tsx`, dan `not-found.tsx` agar kesalahan render tidak merusak halaman secara fatal. Error klien secara otomatis dikirim ke endpoint terautentikasi `/api/log/client-error` dan dicatat ke `logs/app-YYYY-MM-DD.log`.
+- **Server Instrumentation**: `onRequestError` menangkap unhandled error pada server components dan route handlers untuk dicatat ke file log harian.
 
 ## Pemulihan pemilik
 

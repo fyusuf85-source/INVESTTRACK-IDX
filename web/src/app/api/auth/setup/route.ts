@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hashPassword, isSameOriginRequest, isValidSetupToken, registerOwner, setSessionCookie } from "@/lib/auth";
+import { logError } from "@/lib/log";
 
 export const runtime = "nodejs";
 
@@ -42,7 +43,8 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({ status: "ok" }, { status: 201 });
     setSessionCookie(response, result.sessionToken);
     return response;
-  } catch {
+  } catch (error) {
+    await logError("setup_failed", error);
     return NextResponse.json({ error: "Setup belum dapat diselesaikan." }, { status: 503 });
   }
 }
