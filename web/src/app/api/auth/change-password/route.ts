@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { changePassword, isSameOriginRequest } from "@/lib/auth";
+import { logError } from "@/lib/log";
 
 export const runtime = "nodejs";
 
@@ -51,7 +52,8 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Kata sandi saat ini salah." }, { status: 401 });
     }
     return NextResponse.json({ status: "ok", sessionsRevoked: result.sessionsRevoked });
-  } catch {
+  } catch (error) {
+    await logError("change_password_failed", error);
     return NextResponse.json({ error: "Kata sandi belum dapat diperbarui." }, { status: 503 });
   }
 }

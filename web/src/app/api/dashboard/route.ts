@@ -3,6 +3,7 @@ import Decimal from "decimal.js";
 import {NextRequest,NextResponse} from "next/server";
 import {getSessionUser} from "@/lib/auth";
 import {getDatabasePool} from "@/lib/db";
+import {logError} from "@/lib/log";
 export const runtime="nodejs";
 export async function GET(request:NextRequest){
  try{
@@ -32,5 +33,5 @@ export async function GET(request:NextRequest){
   const result=new Decimal(trades.realizedPl).plus(market.unrealizedPl).plus(income.dividends).plus(income.otherIncome);
   const wins=Number(trades.winningSales),losses=Number(trades.losingSales);
   return NextResponse.json({summary:{cash:cash.cash,externalCapital:cash.externalCapital,marketValue:market.marketValue,totalAssets:new Decimal(cash.cash).plus(market.marketValue).toFixed(2),positionBasis:market.costBasis,unrealizedPl:market.unrealizedPl,realizedPl:trades.realizedPl,dividends:income.dividends,otherIncome:income.otherIncome,totalFees:trades.totalFees,totalInvestmentResult:result.toFixed(2),transactionCount:trades.transactionCount,winRate:wins+losses===0?null:(wins/(wins+losses)*100).toFixed(2),winningSales:wins,losingSales:losses,openPositions:market.openPositions,unpricedPositions:market.unpricedPositions,watchlistCount:counts.watchlistCount,activeRightsIssues:counts.activeRightsIssues,unresolvedRights:rights.unresolvedRights,sectorCount:sectors.sectorCount,priceAges},monthly});
- }catch{return NextResponse.json({error:"Ringkasan dashboard belum dapat dimuat."},{status:503});}
+ }catch(error){await logError("dashboard_api_failed",error);return NextResponse.json({error:"Ringkasan dashboard belum dapat dimuat."},{status:503});}
 }

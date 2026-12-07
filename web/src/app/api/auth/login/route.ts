@@ -9,6 +9,7 @@ import {
   setSessionCookie,
   verifyPassword,
 } from "@/lib/auth";
+import { logError } from "@/lib/log";
 
 export const runtime = "nodejs";
 
@@ -47,7 +48,8 @@ export async function POST(request: NextRequest) {
     const response = NextResponse.json({ status: "ok" });
     setSessionCookie(response, token);
     return response;
-  } catch {
+  } catch (error) {
+    await logError("login_failed", error, { email });
     return NextResponse.json({ error: "Login belum dapat diproses." }, { status: 503 });
   }
 }

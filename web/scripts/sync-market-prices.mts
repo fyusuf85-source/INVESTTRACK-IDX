@@ -3,6 +3,7 @@ import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { RowDataPacket } from "mysql2/promise";
 import { getDatabasePool } from "@/lib/db";
+import { finishJobRun, startJobRun } from "@/lib/jobs";
 import { syncMarketPrices } from "@/lib/market-data/sync";
 
 const webRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -41,6 +42,41 @@ const tickers = tickerArg
 type OwnerRow = RowDataPacket & { id: string; email: string; display_name: string };
 
 const pool = getDatabasePool();
+const startedAt = new Date();
+let runId: number | null = null;
+let ownerCount = 0;
+const failedTickers: string[] = [];
+
+async function recordFailure(error: unknown): Promise<void> {
+  if (runId === null) return;
+  try {
+    await finishJobRun(pool, runId, {
+      status: "failed",
+      exitCode: 1,
+      message: error instanceof Error ? error.message : String(error),
+    });
+  } catch (recordError) {
+    console.warn(
+      "Riwayat job gagal dicatat:",
+      recordError instanceof Error ? recordError.message : recordError,
+    );
+  }
+}
+
+if (!dryRun) {
+  try {
+    runId = await startJobRun(pool, "sync_prices", {
+      startedAt,
+      summary: { tickers: tickers ?? null },
+    });
+  } catch (error) {
+    console.warn(
+      "Riwayat job tidak dapat dimulai:",
+      error instanceof Error ? error.message : error,
+    );
+  }
+}
+
 try {
   const [owners] = userArg
     ? await pool.execute<OwnerRow[]>(
@@ -62,6 +98,7 @@ try {
   } else {
     console.log(`Sinkronisasi harga pasar${dryRun ? " (dry run)" : ""} untuk ${owners.length} pemilik data...`);
   }
+  ownerCount = owners.length;
 
   const totals = { updated: 0, skipped: 0, failed: 0, rows: 0 };
   for (const owner of owners) {
@@ -76,6 +113,7 @@ try {
       console.log(
         `${row.ticker.padEnd(6)} ${row.status.padEnd(8)} ${price.padEnd(14)} ${observed.padEnd(22)} ${row.reason ?? ""}`,
       );
+      if (row.status === "failed") failedTickers.push(row.ticker);
     }
 
     console.log(
@@ -92,9 +130,35 @@ try {
   console.log(
     `\nTotal: ${totals.updated} diperbarui, ${totals.skipped} dilewati, ${totals.failed} gagal dari ${totals.rows} saham.`,
   );
-  if (strict && totals.failed > 0) process.exitCode = 1;
-  else if (totals.rows > 0 && totals.failed === totals.rows) process.exitCode = 1;
+
+  let exitCode = 0;
+  if (strict && totals.failed > 0) exitCode = 1;
+  else if (totals.rows > 0 && totals.failed === totals.rows) exitCode = 1;
+  process.exitCode = exitCode;
+
+  if (runId !== null) {
+    const status =
+      totals.rows === 0 || totals.failed === 0
+        ? "success"
+        : totals.failed === totals.rows
+          ? "failed"
+          : "partial";
+    try {
+      await finishJobRun(pool, runId, {
+        status,
+        exitCode,
+        summary: { ...totals, owners: ownerCount, failedTickers },
+        message: failedTickers.length > 0 ? `Gagal: ${failedTickers.join(", ")}` : null,
+      });
+    } catch (error) {
+      console.warn(
+        "Riwayat job tidak dapat diselesaikan:",
+        error instanceof Error ? error.message : error,
+      );
+    }
+  }
 } catch (error) {
+  await recordFailure(error);
   console.error("Sinkronisasi harga gagal:", error instanceof Error ? error.message : error);
   process.exitCode = 1;
 } finally {

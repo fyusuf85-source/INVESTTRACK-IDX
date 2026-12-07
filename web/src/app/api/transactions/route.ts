@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getSessionUser, isSameOriginRequest } from "@/lib/auth";
 import { getDatabasePool } from "@/lib/db";
 import { createTrade, InsufficientPositionError, TradeValidationError } from "@/lib/trade-service";
+import { logError } from "@/lib/log";
 
 export const runtime = "nodejs";
 
@@ -44,7 +45,8 @@ export async function GET(request: NextRequest) {
       params,
     );
     return NextResponse.json({ transactions: rows, limit, offset });
-  } catch {
+  } catch (error) {
+    await logError("transactions_list_failed", error);
     return NextResponse.json({ error: "Data transaksi belum dapat dimuat." }, { status: 503 });
   }
 }
@@ -93,6 +95,7 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     if (error instanceof TradeValidationError) return NextResponse.json({ error: error.message }, { status: 400 });
     if (error instanceof InsufficientPositionError) return NextResponse.json({ error: "Jumlah jual melebihi kepemilikan pada akun ini.", requiredShares: error.requiredShares, availableShares: error.availableShares }, { status: 409 });
+    await logError("transaction_create_failed", error);
     return NextResponse.json({ error: "Transaksi belum dapat disimpan." }, { status: 503 });
   }
 }
