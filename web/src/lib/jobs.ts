@@ -1,6 +1,6 @@
 import type { Pool, ResultSetHeader, RowDataPacket } from "mysql2/promise";
 
-export type JobName = "sync_prices" | "backup" | "restore_drill";
+export type JobName = "sync_prices" | "backup" | "restore_drill" | "integrity_check";
 export type JobRunStatus = "running" | "success" | "partial" | "failed";
 export type JobHealthState = "ok" | "late" | "failed" | "partial" | "running" | "never";
 
@@ -34,6 +34,12 @@ export const JOB_DEFINITIONS: JobDefinition[] = [
     label: "Uji restore backup",
     description: "Restore backup terbaru ke database percobaan",
     maxAgeHours: 24 * 35,
+  },
+  {
+    name: "integrity_check",
+    label: "Pemeriksaan integritas data",
+    description: "Validasi keterkaitan dan konsistensi data portofolio",
+    maxAgeHours: 24 * 7,
   },
 ];
 
