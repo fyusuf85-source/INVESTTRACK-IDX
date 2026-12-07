@@ -14,7 +14,10 @@ export function AuthGate() {
 
   async function refreshState() {
     try {
-      const setupResponse = await fetch("/api/auth/setup-status", { cache: "no-store" });
+      const setupResponse = await fetch("/api/auth/setup-status", {
+        cache: "no-store",
+        credentials: "include",
+      });
       if (!setupResponse.ok) throw new Error("unavailable");
       const setup = (await setupResponse.json()) as { setupRequired: boolean; setupEnabled: boolean };
       if (setup.setupRequired) {
@@ -22,7 +25,10 @@ export function AuthGate() {
         return;
       }
 
-      const sessionResponse = await fetch("/api/auth/me", { cache: "no-store" });
+      const sessionResponse = await fetch("/api/auth/me", {
+        cache: "no-store",
+        credentials: "include",
+      });
       if (sessionResponse.status === 401) {
         setState("login");
         return;
@@ -58,6 +64,7 @@ export function AuthGate() {
       const response = await fetch(state === "setup" ? "/api/auth/setup" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
+        credentials: "include",
         body: JSON.stringify(payload),
       });
       const result = (await response.json()) as { error?: string };
@@ -76,7 +83,10 @@ export function AuthGate() {
   async function logout() {
     setBusy(true);
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+        credentials: "include",
+      });
       if (!response.ok) throw new Error("Logout belum dapat diproses.");
       setUser(null);
       setState("login");
