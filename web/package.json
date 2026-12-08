@@ -20,10 +20,12 @@
   },
   "dependencies": {
     "decimal.js": "^10.6.0",
+    "lucide-react": "^1.88.0",
     "mysql2": "^3.14.0",
     "next": "^16.0.0",
     "react": "^19.2.0",
-    "react-dom": "^19.2.0"
+    "react-dom": "^19.2.0",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",
