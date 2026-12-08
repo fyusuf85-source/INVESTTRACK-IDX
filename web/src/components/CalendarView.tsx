@@ -1,8 +1,6 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSearchParams, usePathname } from "next/navigation";
-import Link from "next/link";
 
 type CalendarEvent = {
   id: string;
@@ -12,66 +10,49 @@ type CalendarEvent = {
   type: "transaction" | "dividend" | "job" | "deadline";
 };
 
-export function CalendarView() {
+const TYPE_COLOR: Record<CalendarEvent["type"], string> = {
+  transaction: "#39a86e",
+  dividend: "#5b8fbf",
+  job: "#8b5cf6",
+  deadline: "#d29a45",
+};
+
+export function CalendarView({ limit }: { limit?: number }) {
   const [events, setEvents] = useState<CalendarEvent[]>([]);
   const [loading, setLoading] = useState(true);
-  const pathname = usePathname();
-  const searchParams = useSearchParams();
+  const [error, setError] = useState("");
 
   useEffect(() => {
     async function load() {
       try {
-        const resp = await fetch("/api/calendar?limit=30", {
-          cache: "no-store",
-        });
-        if (!resp.ok) throw new Error("Kalender tidak dapat dimuat");
-        const data = await resp.json();
+        const resp = await fetch("/api/calendar", { cache: "no-store" });
+        if (!resp.ok) throw new Error("Kalender tidak dapat dimuat.");
+        const data = (await resp.json()) as { events?: CalendarEvent[] };
         setEvents(data.events || []);
-        setLoading(false);
       } catch (e) {
-        console.error(e);
+        setError(e instanceof Error ? e.message : "Kalender tidak dapat dimuat.");
+      } finally {
         setLoading(false);
       }
     }
-    load();
-  }, [pathname]);
+    void load();
+  }, []);
 
-  if (loading) {
-    return (
-      <div className="calendar-view">
-        <span>Memuat kalender&hellip;</span>
-      </div>
-    );
-  }
+  if (loading) return <div className="app-loading"><span className="app-loading-mark">…</span>Memuat kalender…</div>;
+  if (error) return <p className="notice error-notice">{error}</p>;
+
+  const shown = typeof limit === "number" ? events.slice(0, limit) : events;
 
   return (
     <div className="calendar-view">
-      <h2>Kalender Investasi</h2>
-      <p className="muted">
-        {events.length} acara ditemukan
-      </p>
-
-      {events.length === 0 && (
-        <p className="muted">
-          Tidak ada acara dalam 30 hari terakhir.
-        </p>
-      )}
-
+      {typeof limit !== "number" && <h2>Kalender investasi</h2>}
+      {events.length === 0 && <p className="muted">Tidak ada acara dalam 30 hari terakhir.</p>}
       <ul className="event-list">
-        {events.map((ev) => (
+        {shown.map((ev) => (
           <li
             key={ev.id}
             className={`event-item event-${ev.type}`}
-            style={{
-              borderLeftColor:
-                ev.type === "transaction"
-                  ? "#39a86e"
-                  : ev.type === "dividend"
-                  ? "#5b8fbf"
-                  : ev.type === "job"
-                  ? "#8b5cf6"
-                  : "#d29a45",
-            }}
+            style={{ borderLeft: `3px solid ${TYPE_COLOR[ev.type]}`, paddingLeft: 12 }}
           >
             <div className="event-date">{ev.date}</div>
             <div className="event-content">

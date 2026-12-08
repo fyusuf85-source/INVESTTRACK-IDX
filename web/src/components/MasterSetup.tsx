@@ -14,6 +14,8 @@ import { CorporateActions } from "@/components/CorporateActions";
 import { ReportsCenter } from "@/components/ReportsCenter";
 import { ReviewJournal } from "@/components/ReviewJournal";
 import { AccountSecurity } from "@/components/AccountSecurity";
+import { CalendarView } from "@/components/CalendarView";
+import { SupervisorPanel } from "@/components/SupervisorPanel";
 
 type Security = { id: string; name: string; brokerName: string | null };
 type Account = { id: string; securityId: string; securityName: string; accountLabel: string; accountCode: string | null; lotSize: number; buyFeeRate: string; sellFeeRate: string; sellTaxRate: string; otherFeeRate: string; feeRoundingMode: string };
@@ -32,19 +34,21 @@ export function MasterSetup({ displayName, email, onLogout }: { displayName: str
   const [activeModule, setActiveModule] = useState("dashboard");
   const [activeMaster, setActiveMaster] = useState<"securities" | "accounts" | "sectors" | "stocks">("securities");
   const modules = [
-    { id: "dashboard", label: "Ringkasan", icon: "⌂", group: "PORTOFOLIO" },
-    { id: "transactions", label: "Transaksi saham", icon: "↕", group: "PORTOFOLIO" },
-    { id: "cash", label: "Kas & harga", icon: "◉", group: "PORTOFOLIO" },
-    { id: "reconcile", label: "Rekonsiliasi", icon: "✓", group: "PORTOFOLIO" },
-    { id: "rights", label: "Right issue", icon: "◇", group: "AKSI & RISET" },
-    { id: "dividends", label: "Dividen", icon: "↓", group: "AKSI & RISET" },
-    { id: "research", label: "Watchlist & rencana", icon: "◎", group: "AKSI & RISET" },
-    { id: "transfers", label: "Transfer saham", icon: "⇄", group: "AKSI & RISET" },
-    { id: "actions", label: "Aksi korporasi", icon: "✳", group: "AKSI & RISET" },
-    { id: "reports", label: "Laporan", icon: "▤", group: "CATATAN" },
-    { id: "reviews", label: "Jurnal evaluasi", icon: "✎", group: "CATATAN" },
-    { id: "account", label: "Akun & keamanan", icon: "⚿", group: "PENGATURAN" },
-    { id: "setup", label: "Data master", icon: "⚙", group: "PENGATURAN" },
+    { id: "dashboard", label: "Ringkasan", icon: "⌂", group: "OVERVIEW" },
+    { id: "transactions", label: "Transaksi saham", icon: "↕", group: "AKTIVITAS" },
+    { id: "cash", label: "Kas & harga", icon: "◉", group: "MARKET" },
+    { id: "dividends", label: "Dividen", icon: "↓", group: "AKTIVITAS" },
+    { id: "transfers", label: "Transfer saham", icon: "⇄", group: "AKTIVITAS" },
+    { id: "research", label: "Watchlist & rencana", icon: "◎", group: "MARKET" },
+    { id: "rights", label: "Right issue", icon: "◇", group: "AKSI INVESTASI" },
+    { id: "actions", label: "Aksi korporasi", icon: "✳", group: "AKSI INVESTASI" },
+    { id: "calendar", label: "Kalender", icon: "📅", group: "AKSI INVESTASI" },
+    { id: "reports", label: "Laporan", icon: "▤", group: "INSIGHT" },
+    { id: "reviews", label: "Jurnal evaluasi", icon: "✎", group: "INSIGHT" },
+    { id: "reconcile", label: "Rekonsiliasi", icon: "✓", group: "INSIGHT" },
+    { id: "account", label: "Akun & keamanan", icon: "⚿", group: "SYSTEM" },
+    { id: "setup", label: "Data master", icon: "⚙", group: "SYSTEM" },
+    { id: "supervisor", label: "Status sistem", icon: "⚙", group: "SYSTEM" },
   ];
   const currentModule = modules.find((module) => module.id === activeModule) ?? modules[0];
   const headerDate = new Intl.DateTimeFormat("id-ID", { day: "2-digit", month: "short", year: "numeric", timeZone: "Asia/Jakarta" }).format(new Date()).toUpperCase();
@@ -117,7 +121,7 @@ export function MasterSetup({ displayName, email, onLogout }: { displayName: str
       </header>
 
       {(message || error) && <p className={error ? "notice error-notice" : "notice"} role={error ? "alert" : "status"}>{error || message}</p>}
-      {activeModule === "dashboard" && <Dashboard />}
+      {activeModule === "dashboard" && <Dashboard onNavigate={setActiveModule} />}
       {loading && activeModule === "setup" && <p className="muted">Memuat data…</p>}
 
       {activeModule === "setup" && <>
@@ -177,6 +181,8 @@ export function MasterSetup({ displayName, email, onLogout }: { displayName: str
       {activeModule === "actions" && <CorporateActions />}
       {activeModule === "reports" && <ReportsCenter />}
       {activeModule === "reviews" && <ReviewJournal />}
+      {activeModule === "calendar" && <CalendarView />}
+      {activeModule === "supervisor" && <SupervisorPanel />}
       {activeModule === "account" && <AccountSecurity displayName={displayName} email={email} />}
       <p className="workspace-footnote app-footnote">InvestTrack IDX <span>•</span> Harga pasar dari penyedia data dan input manual</p>
       </div>
