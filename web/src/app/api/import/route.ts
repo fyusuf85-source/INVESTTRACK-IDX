@@ -86,7 +86,7 @@ export async function POST(request: NextRequest) {
 
   const importedCount = results.filter((r) => r.ok).length;
   if (importedCount > 0) {
-    await sendTelegramNotification(`📢 InvestTrack: ${importedCount} transaksi baru telah diimpor oleh ${user.username || user.id}.`);
+    await sendTelegramNotification(`📢 InvestTrack: ${importedCount} transaksi baru telah diimpor oleh ${user.displayName || user.email}.`);
   }
 
   const failed = results.filter((r) => !r.ok).length;
